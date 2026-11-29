@@ -1,0 +1,215 @@
+{
+  "info": {
+    "name": "Wallet mock",
+    "description": "API tests for igaming-wallet-mock: every request is signed with HMAC-SHA256 in the collection pre-request script.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Sign every request: HMAC-SHA256 of \"<timestamp>.<raw body>\" with the shared secret",
+          "const CryptoJS = require('crypto-js');",
+          "",
+          "const timestamp = Math.floor(Date.now() / 1000).toString();",
+          "// Resolve {{variables}} in the body, so we sign exactly what is sent",
+          "const body = pm.variables.replaceIn(pm.request.body ? pm.request.body.raw : '');",
+          "const secret = pm.variables.get('secret');",
+          "",
+          "const signature = CryptoJS.HmacSHA256(`${timestamp}.${body}`, secret).toString(CryptoJS.enc.Hex);",
+          "",
+          "pm.request.headers.upsert({ key: 'X-Timestamp', value: timestamp });",
+          "pm.request.headers.upsert({ key: 'X-Signature', value: signature });"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Authenticate",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "",
+              "pm.test(\"HTTP 200\", () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"error is 0 (OK)\", () => {",
+              "    pm.expect(json.error).to.eql(0);",
+              "});",
+              "",
+              "pm.test(\"returns player-1001 with EUR\", () => {",
+              "    pm.expect(json.playerId).to.eql(\"player-1001\");",
+              "    pm.expect(json.currency).to.eql(\"EUR\");",
+              "});",
+              "",
+              "// Save the player for the next requests in the collection",
+              "pm.collectionVariables.set(\"playerId\", json.playerId);",
+              "",
+              "// A new round id for every run, so bets are not treated as retries",
+              "pm.collectionVariables.set(\"roundId\", \"round-\" + Date.now());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\": \"token-1001\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/wallet/authenticate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallet",
+            "authenticate"
+          ]
+        },
+        "description": "Exchanges the launch token for the player. Saves playerId and a new roundId."
+      }
+    },
+    {
+      "name": "Balance",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "",
+              "pm.test(\"HTTP 200 and error 0\", () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(json.error).to.eql(0);",
+              "});",
+              "",
+              "pm.test(\"balance is a number\", () => {",
+              "    pm.expect(json.balance).to.be.a(\"number\");",
+              "});",
+              "",
+              "// Remember the balance to check the bet against it",
+              "pm.collectionVariables.set(\"balanceBefore\", json.balance);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"playerId\": \"{{playerId}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/wallet/balance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallet",
+            "balance"
+          ]
+        },
+        "description": "Reads the balance and saves it as balanceBefore."
+      }
+    },
+    {
+      "name": "Bet",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "const before = Number(pm.collectionVariables.get(\"balanceBefore\"));",
+              "",
+              "pm.test(\"HTTP 200 and error 0\", () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(json.error).to.eql(0);",
+              "});",
+              "",
+              "pm.test(\"bet takes 2 from the balance\", () => {",
+              "    pm.expect(json.balance).to.eql(before - 2);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}\", \"transactionId\": \"{{roundId}}-bet\", \"amount\": 2}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/wallet/bet",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "wallet",
+            "bet"
+          ]
+        },
+        "description": "Places a 2 EUR bet and checks it against balanceBefore."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "playerId",
+      "value": ""
+    },
+    {
+      "key": "roundId",
+      "value": ""
+    },
+    {
+      "key": "balanceBefore",
+      "value": ""
+    }
+  ]
+}

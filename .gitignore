@@ -1,0 +1,12 @@
+# Newman reports and Node
+newman/
+node_modules/
+
+# Real environments with secrets stay local
+*.local.postman_environment.json
+.env
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
