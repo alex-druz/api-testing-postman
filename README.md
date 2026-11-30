@@ -15,17 +15,44 @@ in a pre-request script, so the requests can be sent one by one or as a full run
 | Topic | How |
 |---|---|
 | **Request signing** | A collection-level pre-request script builds `X-Timestamp` and `X-Signature` (HMAC-SHA256 of `timestamp.body`) for every request |
-| **Chaining** | `Authenticate` saves `playerId` and a new `roundId`, `Balance` saves `balanceBefore`, `Bet` uses all three |
+| **Chaining** | `Authenticate` saves `playerId` and a new `roundId`; every money request saves the balance it left, and the next one is checked against it |
+| **Idempotency** | A retried bet and a second refund do not move money again |
+| **Negative cases** | A request-level script runs after the collection one, so it can break the signature or the timestamp on purpose |
 | **Assertions** | Every request checks the HTTP status, the wallet `error` code and the business result |
-| **Repeatable runs** | A new `roundId` on every run, and the bet is checked against the balance before it, not a fixed number, so the collection can run many times in a row |
+| **Repeatable runs** | A new `roundId` on every run, and balances are checked against the previous step, not fixed numbers, so the collection can run many times in a row |
 
-## The flow
+## What is tested (29 checks)
+
+**1. Happy path**: one game round
 
 ```
-Authenticate  →  playerId, roundId
-Balance       →  balanceBefore
-Bet (2 EUR)   →  balance == balanceBefore - 2
+Authenticate        →  playerId, roundId
+Balance             →  balanceBefore
+Bet (2 EUR)         →  balance == balanceBefore - 2
+Bet retry           →  same transactionId, balance does not change
+Win (5 EUR)         →  balance == after bet + 5
 ```
+
+**2. Refunds**
+
+```
+Bet to refund (3)   →  balance - 3
+Refund              →  the 3 are back
+Refund again        →  OK, money is returned only once
+Refund before bet   →  OK, balance does not change
+Late bet            →  error 6 (Transaction already cancelled)
+```
+
+**3. Negative cases**
+
+| Request | Expected |
+|---|---|
+| Wrong signature | HTTP 401, `invalid signature` |
+| Expired timestamp (signed correctly, but from 2001) | HTTP 401, `request expired` |
+| Invalid token | error 3 |
+| Unknown player | error 2 |
+| Insufficient funds (50 EUR bet with 3 EUR) | error 1, balance stays 3 |
+| Win without a bet | error 5 |
 
 ## How to run
 
@@ -56,7 +83,7 @@ so every run also checks the current version of the wallet.
 ## Project structure
 
 ```
-collections/wallet-mock.postman_collection.json   requests, signing script and tests
+collections/wallet-mock.postman_collection.json   3 folders of requests, signing script and tests
 environments/local.postman_environment.json       baseUrl and the test secret
 .github/workflows/newman.yml                      CI: start the wallet, run Newman
 ```
@@ -66,9 +93,9 @@ environments/local.postman_environment.json       baseUrl and the test secret
 - [x] Signed requests: authenticate, balance, bet
 - [x] Chained variables and repeatable runs
 - [x] Newman in GitHub Actions: start the wallet, run the collection on every push
-- [ ] Negative cases: wrong signature, expired timestamp, insufficient funds
-- [ ] Idempotency: the same bet sent twice is charged once
-- [ ] Win and refund, including a refund before the bet
+- [x] Negative cases: wrong signature, expired timestamp, invalid token, unknown player, insufficient funds
+- [x] Idempotency: the same bet sent twice is charged once
+- [x] Win and refund, including a refund before the bet
 - [ ] Data-driven run with a CSV file (several players and amounts)
 
 ## Note

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Wallet mock",
-    "description": "API tests for igaming-wallet-mock: every request is signed with HMAC-SHA256 in the collection pre-request script.",
+    "description": "API tests for igaming-wallet-mock: every request is signed with HMAC-SHA256 in the collection pre-request script. Run the folders in order.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -29,174 +29,895 @@
   ],
   "item": [
     {
-      "name": "Authenticate",
-      "event": [
+      "name": "1. Happy path",
+      "description": "One game round as a provider plays it: authenticate, balance, bet, retry, win.",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const json = pm.response.json();",
-              "",
-              "pm.test(\"HTTP 200\", () => {",
-              "    pm.response.to.have.status(200);",
-              "});",
-              "",
-              "pm.test(\"error is 0 (OK)\", () => {",
-              "    pm.expect(json.error).to.eql(0);",
-              "});",
-              "",
-              "pm.test(\"returns player-1001 with EUR\", () => {",
-              "    pm.expect(json.playerId).to.eql(\"player-1001\");",
-              "    pm.expect(json.currency).to.eql(\"EUR\");",
-              "});",
-              "",
-              "// Save the player for the next requests in the collection",
-              "pm.collectionVariables.set(\"playerId\", json.playerId);",
-              "",
-              "// A new round id for every run, so bets are not treated as retries",
-              "pm.collectionVariables.set(\"roundId\", \"round-\" + Date.now());"
-            ]
+          "name": "Authenticate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"error is 0 (OK)\", () => {",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"returns player-1001 with EUR\", () => {",
+                  "    pm.expect(json.playerId).to.eql(\"player-1001\");",
+                  "    pm.expect(json.currency).to.eql(\"EUR\");",
+                  "});",
+                  "",
+                  "// Save the player for the next requests in the collection",
+                  "pm.collectionVariables.set(\"playerId\", json.playerId);",
+                  "",
+                  "// A new round id for every run, so bets are not treated as retries",
+                  "pm.collectionVariables.set(\"roundId\", \"round-\" + Date.now());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\": \"token-1001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/authenticate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "authenticate"
+              ]
+            },
+            "description": "Exchanges the launch token for the player. Saves playerId and a new roundId."
+          }
+        },
+        {
+          "name": "Balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"balance is a number\", () => {",
+                  "    pm.expect(json.balance).to.be.a(\"number\");",
+                  "});",
+                  "",
+                  "// Remember the balance to check the bet against it",
+                  "pm.collectionVariables.set(\"balanceBefore\", json.balance);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "balance"
+              ]
+            },
+            "description": "Reads the balance and saves it as balanceBefore."
+          }
+        },
+        {
+          "name": "Bet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const before = Number(pm.collectionVariables.get(\"balanceBefore\"));",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"bet takes 2 from the balance\", () => {",
+                  "    pm.expect(json.balance).to.eql(before - 2);",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"balanceAfterBet\", json.balance);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}\", \"transactionId\": \"{{roundId}}-bet\", \"amount\": 2}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/bet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "bet"
+              ]
+            },
+            "description": "Places a 2 EUR bet and checks it against balanceBefore."
+          }
+        },
+        {
+          "name": "Bet retry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The same bet again, as a provider sends it after a timeout",
+                  "const json = pm.response.json();",
+                  "const afterBet = Number(pm.collectionVariables.get(\"balanceAfterBet\"));",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"retry is not charged a second time\", () => {",
+                  "    pm.expect(json.balance).to.eql(afterBet);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}\", \"transactionId\": \"{{roundId}}-bet\", \"amount\": 2}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/bet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "bet"
+              ]
+            },
+            "description": "Sends the same bet again (same transactionId). Idempotency: the money is taken only once."
+          }
+        },
+        {
+          "name": "Win",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const afterBet = Number(pm.collectionVariables.get(\"balanceAfterBet\"));",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"win adds 5 to the balance\", () => {",
+                  "    pm.expect(json.balance).to.eql(afterBet + 5);",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"balanceAfterWin\", json.balance);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}\", \"transactionId\": \"{{roundId}}-win\", \"amount\": 5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/win",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "win"
+              ]
+            },
+            "description": "Pays a 5 EUR win in the same round, with its own transactionId."
           }
         }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"token\": \"token-1001\"}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/wallet/authenticate",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "wallet",
-            "authenticate"
-          ]
-        },
-        "description": "Exchanges the launch token for the player. Saves playerId and a new roundId."
-      }
+      ]
     },
     {
-      "name": "Balance",
-      "event": [
+      "name": "2. Refunds",
+      "description": "Refund a bet, refund twice, and a refund that arrives before its bet.",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const json = pm.response.json();",
-              "",
-              "pm.test(\"HTTP 200 and error 0\", () => {",
-              "    pm.response.to.have.status(200);",
-              "    pm.expect(json.error).to.eql(0);",
-              "});",
-              "",
-              "pm.test(\"balance is a number\", () => {",
-              "    pm.expect(json.balance).to.be.a(\"number\");",
-              "});",
-              "",
-              "// Remember the balance to check the bet against it",
-              "pm.collectionVariables.set(\"balanceBefore\", json.balance);"
-            ]
+          "name": "Bet to refund",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const before = Number(pm.collectionVariables.get(\"balanceAfterWin\"));",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"bet takes 3 from the balance\", () => {",
+                  "    pm.expect(json.balance).to.eql(before - 3);",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"balanceAfterRefundBet\", json.balance);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}-r\", \"transactionId\": \"{{roundId}}-r-bet\", \"amount\": 3}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/bet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "bet"
+              ]
+            },
+            "description": "A 3 EUR bet in a second round, which will be refunded."
+          }
+        },
+        {
+          "name": "Refund",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const afterBet = Number(pm.collectionVariables.get(\"balanceAfterRefundBet\"));",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"refund returns the 3\", () => {",
+                  "    pm.expect(json.balance).to.eql(afterBet + 3);",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"balanceAfterRefund\", json.balance);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"transactionId\": \"{{roundId}}-r-bet\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "refund"
+              ]
+            },
+            "description": "Cancels the bet. transactionId is the bet's id."
+          }
+        },
+        {
+          "name": "Refund again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const afterRefund = Number(pm.collectionVariables.get(\"balanceAfterRefund\"));",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"money is returned only once\", () => {",
+                  "    pm.expect(json.balance).to.eql(afterRefund);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"transactionId\": \"{{roundId}}-r-bet\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "refund"
+              ]
+            },
+            "description": "The same refund a second time: OK, but no money is returned again."
+          }
+        },
+        {
+          "name": "Refund before bet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The wallet never saw this bet (for example it timed out on the way)",
+                  "const json = pm.response.json();",
+                  "const afterRefund = Number(pm.collectionVariables.get(\"balanceAfterRefund\"));",
+                  "",
+                  "pm.test(\"HTTP 200 and error 0\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"balance does not change\", () => {",
+                  "    pm.expect(json.balance).to.eql(afterRefund);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"transactionId\": \"{{roundId}}-late-bet\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "refund"
+              ]
+            },
+            "description": "A refund for a bet the wallet has not seen: OK with no balance change."
+          }
+        },
+        {
+          "name": "Late bet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The bet arrives after its refund and must not take money",
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 200 with business error 6 (Transaction already cancelled)\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(6);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}-late\", \"transactionId\": \"{{roundId}}-late-bet\", \"amount\": 2}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/bet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "bet"
+              ]
+            },
+            "description": "The bet arrives after its refund and is rejected with error 6."
           }
         }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"playerId\": \"{{playerId}}\"}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/wallet/balance",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "wallet",
-            "balance"
-          ]
-        },
-        "description": "Reads the balance and saves it as balanceBefore."
-      }
+      ]
     },
     {
-      "name": "Bet",
-      "event": [
+      "name": "3. Negative cases",
+      "description": "Requests the wallet must reject: security checks and business errors.",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const json = pm.response.json();",
-              "const before = Number(pm.collectionVariables.get(\"balanceBefore\"));",
-              "",
-              "pm.test(\"HTTP 200 and error 0\", () => {",
-              "    pm.response.to.have.status(200);",
-              "    pm.expect(json.error).to.eql(0);",
-              "});",
-              "",
-              "pm.test(\"bet takes 2 from the balance\", () => {",
-              "    pm.expect(json.balance).to.eql(before - 2);",
-              "});"
-            ]
+          "name": "Wrong signature",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Runs after the collection script, so it replaces the correct signature with a wrong one",
+                  "pm.request.headers.upsert({ key: 'X-Signature', value: 'wrong-signature' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 401 unauthorized\", () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(json.error).to.eql(\"unauthorized\");",
+                  "});",
+                  "",
+                  "pm.test(\"reason is invalid signature\", () => {",
+                  "    pm.expect(json.description).to.eql(\"invalid signature\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "balance"
+              ]
+            },
+            "description": "A balance request with a broken X-Signature is rejected with 401."
+          }
+        },
+        {
+          "name": "Expired timestamp",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Sign correctly, but with a timestamp from 2001, so only the time is wrong",
+                  "const cryptoJs = require('crypto-js');",
+                  "const oldTimestamp = '1000000000';",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const signature = cryptoJs.HmacSHA256(`${oldTimestamp}.${body}`, pm.variables.get('secret')).toString(cryptoJs.enc.Hex);",
+                  "",
+                  "pm.request.headers.upsert({ key: 'X-Timestamp', value: oldTimestamp });",
+                  "pm.request.headers.upsert({ key: 'X-Signature', value: signature });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 401 unauthorized\", () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(json.error).to.eql(\"unauthorized\");",
+                  "});",
+                  "",
+                  "pm.test(\"reason is request expired\", () => {",
+                  "    pm.expect(json.description).to.include(\"request expired\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "balance"
+              ]
+            },
+            "description": "Correctly signed, but with an old X-Timestamp: replay protection rejects it with 401."
+          }
+        },
+        {
+          "name": "Invalid token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 200 with business error 3 (Invalid token)\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\": \"token-9999\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/authenticate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "authenticate"
+              ]
+            },
+            "description": "An unknown launch token returns error 3."
+          }
+        },
+        {
+          "name": "Unknown player",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 200 with business error 2 (Player not found)\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"player-9999\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "balance"
+              ]
+            },
+            "description": "A balance request for a player that does not exist returns error 2."
+          }
+        },
+        {
+          "name": "Insufficient funds",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 200 with business error 1 (Insufficient funds)\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(1);",
+                  "});",
+                  "",
+                  "pm.test(\"balance stays 3, nothing is taken\", () => {",
+                  "    pm.expect(json.balance).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"player-1002\", \"roundId\": \"{{roundId}}-big\", \"transactionId\": \"{{roundId}}-big-bet\", \"amount\": 50}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/bet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "bet"
+              ]
+            },
+            "description": "player-1002 has 3 EUR: a 50 EUR bet returns error 1 and nothing is taken."
+          }
+        },
+        {
+          "name": "Win without bet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "",
+                  "pm.test(\"HTTP 200 with business error 5 (Transaction not found)\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.error).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}-no-bet\", \"transactionId\": \"{{roundId}}-no-bet-win\", \"amount\": 5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/wallet/win",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wallet",
+                "win"
+              ]
+            },
+            "description": "A win in a round with no bet returns error 5."
           }
         }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"playerId\": \"{{playerId}}\", \"roundId\": \"{{roundId}}\", \"transactionId\": \"{{roundId}}-bet\", \"amount\": 2}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/wallet/bet",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "wallet",
-            "bet"
-          ]
-        },
-        "description": "Places a 2 EUR bet and checks it against balanceBefore."
-      }
+      ]
     }
   ],
   "variable": [
@@ -210,6 +931,22 @@
     },
     {
       "key": "balanceBefore",
+      "value": ""
+    },
+    {
+      "key": "balanceAfterBet",
+      "value": ""
+    },
+    {
+      "key": "balanceAfterWin",
+      "value": ""
+    },
+    {
+      "key": "balanceAfterRefundBet",
+      "value": ""
+    },
+    {
+      "key": "balanceAfterRefund",
       "value": ""
     }
   ]
