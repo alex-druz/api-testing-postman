@@ -6,6 +6,7 @@ A Postman collection that tests a **seamless wallet API** for iGaming:
 Every request to the wallet has to be signed with HMAC-SHA256. The collection does this on its own,
 in a pre-request script, so the requests can be sent one by one or as a full run.
 
+[![postman](https://github.com/alex-druz/api-testing-postman/actions/workflows/newman.yml/badge.svg)](https://github.com/alex-druz/api-testing-postman/actions/workflows/newman.yml)
 ![Postman](https://img.shields.io/badge/Postman-collection-FF6C37?logo=postman&logoColor=white)
 ![Newman](https://img.shields.io/badge/Newman-CLI-FF6C37)
 
@@ -45,18 +46,26 @@ Bet (2 EUR)   →  balance == balanceBefore - 2
      -e environments/local.postman_environment.json
    ```
 
+## CI
+
+On every push and pull request, GitHub Actions gets this repo and
+[igaming-wallet-mock](https://github.com/alex-druz/igaming-wallet-mock), starts the wallet, waits for
+`/health` and runs the collection with Newman. The wallet is always taken from its latest `main`,
+so every run also checks the current version of the wallet.
+
 ## Project structure
 
 ```
 collections/wallet-mock.postman_collection.json   requests, signing script and tests
 environments/local.postman_environment.json       baseUrl and the test secret
+.github/workflows/newman.yml                      CI: start the wallet, run Newman
 ```
 
 ## Roadmap
 
 - [x] Signed requests: authenticate, balance, bet
 - [x] Chained variables and repeatable runs
-- [ ] Newman in GitHub Actions: start the wallet, run the collection on every push
+- [x] Newman in GitHub Actions: start the wallet, run the collection on every push
 - [ ] Negative cases: wrong signature, expired timestamp, insufficient funds
 - [ ] Idempotency: the same bet sent twice is charged once
 - [ ] Win and refund, including a refund before the bet
