@@ -1,0 +1,37 @@
+name: postman
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  newman:
+    name: Postman collection (Newman)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the collection
+        uses: actions/checkout@v7
+
+      - name: Get the wallet mock
+        uses: actions/checkout@v7
+        with:
+          repository: alex-druz/igaming-wallet-mock
+          path: wallet
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Start the wallet in the background
+        run: |
+          python wallet/wallet_mock.py &
+          for i in $(seq 1 10); do
+            curl -sf http://localhost:8080/health && exit 0
+            sleep 1
+          done
+          echo "Wallet did not start" && exit 1
+
+      - name: Run the collection
+        run: npx --yes newman run collections/wallet-mock.postman_collection.json -e environments/local.postman_environment.json

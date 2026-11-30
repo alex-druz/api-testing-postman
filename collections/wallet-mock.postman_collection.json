@@ -11,14 +11,15 @@
         "type": "text/javascript",
         "exec": [
           "// Sign every request: HMAC-SHA256 of \"<timestamp>.<raw body>\" with the shared secret",
-          "const CryptoJS = require('crypto-js');",
+          "// Named cryptoJs: Newman already has a global CryptoJS, and declaring it again is an error",
+          "const cryptoJs = require('crypto-js');",
           "",
           "const timestamp = Math.floor(Date.now() / 1000).toString();",
           "// Resolve {{variables}} in the body, so we sign exactly what is sent",
           "const body = pm.variables.replaceIn(pm.request.body ? pm.request.body.raw : '');",
           "const secret = pm.variables.get('secret');",
           "",
-          "const signature = CryptoJS.HmacSHA256(`${timestamp}.${body}`, secret).toString(CryptoJS.enc.Hex);",
+          "const signature = cryptoJs.HmacSHA256(`${timestamp}.${body}`, secret).toString(cryptoJs.enc.Hex);",
           "",
           "pm.request.headers.upsert({ key: 'X-Timestamp', value: timestamp });",
           "pm.request.headers.upsert({ key: 'X-Signature', value: signature });"
