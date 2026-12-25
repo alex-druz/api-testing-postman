@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Every Monday morning, to notice when a change in the wallet breaks the collection
+  schedule:
+    - cron: '17 6 * * 1'
+  # The "Run workflow" button on GitHub
+  workflow_dispatch:
 
 jobs:
   newman:
