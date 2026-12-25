@@ -75,7 +75,7 @@ Late bet            →  error 6 (Transaction already cancelled)
 
 ## CI
 
-On every push and pull request, GitHub Actions gets this repo and
+On every push and pull request, and every Monday morning, GitHub Actions gets this repo and
 [igaming-wallet-mock](https://github.com/alex-druz/igaming-wallet-mock), starts the wallet, waits for
 `/health` and runs the collection with Newman. The wallet is always taken from its latest `main`,
 so every run also checks the current version of the wallet.
